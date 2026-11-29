@@ -27,6 +27,7 @@ def test_receive_valid_event():
     assert response.status_code == 200
     assert response.json()["message"] == "Event Received"
     assert response.json()["event"] == payload
+    assert response.json()["diagnostic"] is None
 
 
 def test_receive_invalid_event():
@@ -122,3 +123,27 @@ def test_receive_event_with_valid_boundary_values(
 
     assert response.status_code == 200
     assert response.json()["event"] == payload
+
+
+def test_receive_event_with_authentication_failure():
+    payload = {
+        "service": "payment-api",
+        "endpoint": "/payments",
+        "status_code": 401,
+        "response_time_ms": 125.5,
+        "success": False,
+        "retry_count": 1
+    }
+
+    response = client.post("/events", json=payload)
+    data = response.json()
+
+    assert response.status_code == 200
+
+    diagnostic_data = data["diagnostic"]
+
+    assert diagnostic_data is not None
+    assert diagnostic_data["rule_id"] == "HTTP-001"
+    assert diagnostic_data["category"] == "authentication_failure"
+    assert diagnostic_data["severity"] == "error"
+    assert "Status code: 401" in diagnostic_data["evidence"]

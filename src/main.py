@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from src.models import IntegrationEvent
+from src.diagnostics import diagnose_event
 
 app = FastAPI()
 
@@ -11,4 +12,15 @@ async def health_check():
 
 @app.post("/events")
 async def receive_event(event: IntegrationEvent):
-    return {"message": "Event Received", "event": event.model_dump()}
+    result = diagnose_event(event)
+
+    if result is not None:
+        diagnostic_data = result.model_dump()
+    else:
+        diagnostic_data = None
+
+    return {
+        "message": "Event Received",
+        "event": event.model_dump(),
+        "diagnostic": diagnostic_data
+    }

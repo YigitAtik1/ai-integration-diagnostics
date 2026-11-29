@@ -24,6 +24,7 @@ This project aims to build an extensible diagnostic platform that combines tradi
 - Parametrized API testing
 - Boundry value testing 
 
+
 ## Architecture
 
 ```text
