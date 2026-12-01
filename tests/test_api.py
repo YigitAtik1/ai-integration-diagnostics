@@ -125,11 +125,22 @@ def test_receive_event_with_valid_boundary_values(
     assert response.json()["event"] == payload
 
 
-def test_receive_event_with_authentication_failure():
+@pytest.mark.parametrize(
+    "status_code, expected_rule, expected_category",
+    [
+        (401, "HTTP-001", "authentication_failure"),
+        (403, "HTTP-002", "authorization_failure"),
+        (500, "HTTP-003", "server_side_failure"),
+        (503, "HTTP-003", "server_side_failure"),
+    ]
+)
+def test_receive_event_with_diagnostic(
+    status_code, expected_rule, expected_category
+):
     payload = {
         "service": "payment-api",
         "endpoint": "/payments",
-        "status_code": 401,
+        "status_code": status_code,
         "response_time_ms": 125.5,
         "success": False,
         "retry_count": 1
@@ -139,11 +150,12 @@ def test_receive_event_with_authentication_failure():
     data = response.json()
 
     assert response.status_code == 200
+    assert data["event"] == payload
 
     diagnostic_data = data["diagnostic"]
 
     assert diagnostic_data is not None
-    assert diagnostic_data["rule_id"] == "HTTP-001"
-    assert diagnostic_data["category"] == "authentication_failure"
+    assert diagnostic_data["rule_id"] == expected_rule
+    assert diagnostic_data["category"] == expected_category
     assert diagnostic_data["severity"] == "error"
-    assert "Status code: 401" in diagnostic_data["evidence"]
+    assert f"Status code: {status_code}" in diagnostic_data["evidence"]
