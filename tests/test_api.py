@@ -3,7 +3,20 @@ from src.main import app
 import pytest
 
 client = TestClient(app)
+@pytest.fixture(autouse=True)
+def mock_save_event(monkeypatch):
+    calls = []
 
+    def fake_save_event(event):
+        calls.append(event)
+        return 100
+
+    monkeypatch.setattr(
+        "src.main.save_event",
+        fake_save_event
+    )
+
+    return calls
 
 def test_health_check():
     response = client.get("/health")
@@ -12,7 +25,7 @@ def test_health_check():
     assert response.json() == {"status": "ok"}
 
 
-def test_receive_valid_event():
+def test_receive_valid_event(mock_save_event):
     payload = {
         "service": "payment-api",
         "endpoint": "/payments",
@@ -26,11 +39,14 @@ def test_receive_valid_event():
 
     assert response.status_code == 200
     assert response.json()["message"] == "Event Received"
+    assert response.json()["event_id"] == 100
     assert response.json()["event"] == payload
     assert response.json()["diagnostic"] is None
+    assert len(mock_save_event) == 1
+    assert mock_save_event[0].model_dump() == payload
 
 
-def test_receive_invalid_event():
+def test_receive_invalid_event(mock_save_event):
     payload = {
             "service": "payment-api",
             "endpoint": "/payments",
@@ -48,6 +64,7 @@ def test_receive_invalid_event():
     assert error["type"] == "int_parsing"
     assert error["loc"] == ["body", "status_code"]
     assert error["input"] == "banana"
+    assert len(mock_save_event) == 0
 
 def test_receive_event_with_missing_field():
     payload = {
